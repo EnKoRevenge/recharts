@@ -1222,6 +1222,7 @@ function RectanglesWithAnimation({
         onAnimationStart={handleAnimationStart}
         onAnimationEnd={handleAnimationEnd}
         animationInterpolateFn={zoomAwareInterpolate}
+        isFinalFrameTarget={animationInterpolateFn === defaultBarAnimateItems}
         animationMatchBy={props.animationMatchBy}
         layout={layout}
       >

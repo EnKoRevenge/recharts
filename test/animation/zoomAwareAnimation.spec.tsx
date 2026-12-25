@@ -275,6 +275,92 @@ describe.each(series)('zoom-aware animation of $name', ({ TestCase, zoom, read, 
   });
 });
 
+describe('zooming a chart at rest', () => {
+  const byLabel = (item: { payload?: unknown }) => JSON.stringify(item.payload);
+
+  beforeEach(() => {
+    mockGetTotalLength(100);
+  });
+
+  afterEach(() => {
+    restoreMockGetTotalLength();
+  });
+
+  it.each([
+    {
+      name: 'Line',
+      renderSeries: (matchBy: typeof byLabel) => (
+        <LineChart data={PageData} width={100} height={100}>
+          <Line dataKey="uv" animationMatchBy={matchBy} />
+          <ZoomDispatcher />
+        </LineChart>
+      ),
+    },
+    {
+      name: 'Area',
+      renderSeries: (matchBy: typeof byLabel) => (
+        <AreaChart data={PageData} width={100} height={100}>
+          <Area dataKey="uv" animationMatchBy={matchBy} />
+          <ZoomDispatcher />
+        </AreaChart>
+      ),
+    },
+    {
+      name: 'Bar',
+      renderSeries: (matchBy: typeof byLabel) => (
+        <BarChart data={PageData} width={100} height={100}>
+          <Bar dataKey="uv" animationMatchBy={matchBy} />
+          <ZoomDispatcher />
+        </BarChart>
+      ),
+    },
+    {
+      name: 'Scatter',
+      renderSeries: (matchBy: typeof byLabel) => (
+        <ScatterChart width={100} height={100}>
+          <XAxis dataKey="x" type="number" />
+          <YAxis dataKey="y" type="number" />
+          <Scatter data={scatterA} animationMatchBy={matchBy} />
+          <ZoomDispatcher />
+        </ScatterChart>
+      ),
+    },
+  ])('does not match the items of a $name with the previous ones', async ({ renderSeries }) => {
+    const matchBy = vi.fn(byLabel);
+    const { animationManager } = createSelectorTestCase(({ children }) => (
+      <>
+        {renderSeries(matchBy)}
+        {children}
+      </>
+    ))();
+    await animationManager.completeAnimation();
+    matchBy.mockClear();
+
+    applyZoom(ZOOM_X);
+    applyZoom({ x: { start: 0.3, end: 0.8 }, y: FULL_VIEWPORT });
+
+    expect(matchBy).not.toHaveBeenCalled();
+  });
+
+  it('does not compare the tooltip payloads of a Scatter', async () => {
+    const { animationManager } = createSelectorTestCase(({ children }) => (
+      <ScatterChart width={100} height={100}>
+        <XAxis dataKey="x" type="number" />
+        <YAxis dataKey="y" type="number" />
+        <Scatter data={scatterA} />
+        <ZoomDispatcher />
+        {children}
+      </ScatterChart>
+    ))();
+    await animationManager.completeAnimation();
+    const keys = vi.spyOn(Object, 'keys');
+    applyZoom(ZOOM_X);
+    const compared = keys.mock.calls.filter(([object]) => 'graphicalItemId' in object && 'payload' in object);
+    keys.mockRestore();
+    expect(compared).toHaveLength(0);
+  });
+});
+
 describe('zoom-aware animation of bars sized in pixels', () => {
   /*
    * A fixed `barSize` and the `barGap` between grouped bars stay the same number of pixels while the
